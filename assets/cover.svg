@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" role="img" aria-labelledby="title desc">
+  <title id="title">Phong Lữ Hành — Ba Đảo Gió</title>
+  <desc id="desc">Ba hòn đảo nổi trên biển mây dưới bầu trời hoàng hôn, phong cảnh giả tưởng nguyên bản.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#17264b"/><stop offset=".48" stop-color="#668eae"/><stop offset="1" stop-color="#f5c58e"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#6cb9bd"/><stop offset="1" stop-color="#244b69"/></linearGradient>
+    <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#8c9a8f"/><stop offset="1" stop-color="#343e4d"/></linearGradient>
+    <linearGradient id="grass" x2="0" y2="1"><stop stop-color="#a2d27e"/><stop offset="1" stop-color="#4f9267"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1200" height="750" fill="url(#sky)"/>
+  <circle cx="880" cy="150" r="82" fill="#ffe7bb" opacity=".74" filter="url(#glow)"/>
+  <path d="M0 350 Q180 285 360 340 T720 330 T1200 345 V750 H0Z" fill="url(#sea)" opacity=".9"/>
+  <g fill="#eef5ed" opacity=".42"><path d="M0 385 Q160 310 330 380 T650 378 T970 380 T1200 370 V425 H0Z"/><path d="M0 445 Q180 380 370 435 T740 430 T1200 420 V490 H0Z"/></g>
+  <g transform="translate(140 180)"><path d="M-10 105 L-75 245 L10 221 L45 280 L102 205 L170 240 L128 105Z" fill="url(#rock)"/><path d="M-74 112 Q35 70 137 110 L128 137 Q34 159 -13 139Z" fill="url(#grass)"/><path d="M-5 85 L2 28 L12 85 M65 88 L76 44 L86 88" stroke="#d9e7c6" stroke-width="8" fill="none"/></g>
+  <g transform="translate(590 112) scale(1.25)"><path d="M-12 138 L-105 325 L-12 292 L40 354 L112 270 L205 313 L154 138Z" fill="url(#rock)"/><path d="M-112 142 Q22 82 163 134 L154 172 Q22 192 -18 169Z" fill="url(#grass)"/><path d="M0 112 V-6 M-35 51 L0 20 L35 51" stroke="#f6e7c0" stroke-width="10" fill="none"/><path d="M-64 135 Q-28 94 0 129 Q29 91 61 137" stroke="#d6e9d0" stroke-width="5" fill="none"/></g>
+  <g transform="translate(1000 205) scale(.9)"><path d="M-12 112 L-83 252 L0 228 L50 286 L111 215 L170 244 L137 110Z" fill="url(#rock)"/><path d="M-90 119 Q23 74 143 110 L138 147 Q20 166 -18 145Z" fill="url(#grass)"/><path d="M-22 95 L-3 42 L16 95 M61 93 L80 48 L99 94" stroke="#e8efdb" stroke-width="7" fill="none"/></g>
+  <g fill="#fff1d0" opacity=".85"><circle cx="260" cy="95" r="3"/><circle cx="360" cy="170" r="2"/><circle cx="460" cy="74" r="3"/><circle cx="760" cy="90" r="2"/><circle cx="1090" cy="110" r="3"/></g>
+  <path d="M0 650 Q280 608 560 650 T1200 640" fill="none" stroke="#d5e8d4" stroke-width="3" opacity=".4"/>
+</svg>

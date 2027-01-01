@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Phong Lữ Hành — Thế Giới Mở Web 3D</title>
+  <meta name="description" content="Trò chơi nhập vai hành động thế giới mở 3D trên trình duyệt với ba đảo nổi, bay lượn, phản ứng nguyên tố, chiến đấu, khám phá và thu thập vật phẩm." />
+  <meta property="og:title" content="Phong Lữ Hành — Open-World 3D Web RPG" />
+  <meta property="og:description" content="Khám phá vùng đất Phong Khởi 3D, đổi đội hình 4 nhân vật, kích hoạt phản ứng nguyên tố và Cầu Nguyện 5 sao trực tiếp trên GitHub Pages." />
+  <meta property="og:image" content="assets/cover.svg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2536'/%3E%3Cpath d='M32 8 L40 24 L56 32 L40 40 L32 56 L24 40 L8 32 L24 24 Z' fill='%23f2d590'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="webgl-canvas" aria-label="Thế giới 3D Phong Lữ Hành"></canvas>
+
+    <!-- Floating World-Space Overlays (Enemy HP bars, Damage numbers, Reaction callouts) -->
+    <div id="world-ui"></div>
+
+    <!-- Burst Cinematic Flash -->
+    <div id="burst-flash" aria-hidden="true"></div>
+    <div id="burst-banner" aria-hidden="true">
+      <div id="burst-banner-elem"></div>
+      <div id="burst-banner-name"></div>
+    </div>
+
+    <!-- Stamina Wheel -->
+    <div id="stamina-wrap" aria-hidden="true">
+      <svg viewBox="0 0 60 60">
+        <circle class="stamina-bg" cx="30" cy="30" r="24" />
+        <circle class="stamina-fill" id="stamina-arc" cx="30" cy="30" r="24" />
+      </svg>
+    </div>
+
+    <!-- Title Screen -->
+    <section id="title-screen" class="overlay-screen">
+      <div class="title-backdrop"></div>
+      <div class="title-content">
+        <div class="title-crest">
+          <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+            <path d="M32 6 L40 24 L58 32 L40 40 L32 58 L24 40 L6 32 L24 24 Z" fill="none" stroke="#f0d8a0" stroke-width="2.4" />
+            <circle cx="32" cy="32" r="5" fill="#f0d8a0" />
+          </svg>
+        </div>
+        <h1 class="game-title">PHONG LỮ HÀNH</h1>
+        <p class="game-subtitle">Biên Niên Sử Ba Đảo &amp; Dòng Chảy Nguyên Tố</p>
+        <div class="title-actions">
+          <button id="btn-start" class="btn-primary">Bắt Đầu Phiêu Lưu</button>
+          <button id="btn-title-help" class="btn-ghost">Hướng Dẫn</button>
+          <button id="btn-title-rig" class="btn-ghost">Spine Rig Lab</button>
+        </div>
+        <div class="title-hints">
+          <span><b>WASD</b> Di chuyển</span>
+          <span><b>Space ×2</b> Cánh Lượn</span>
+          <span><b>Chuột</b> Xoay &amp; Đánh</span>
+          <span><b>E / Q</b> Kỹ Năng &amp; Nộ</span>
+          <span><b>1–4</b> Đổi Nhân Vật</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active In-Game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Minimap & Quest Tracker -->
+      <div class="hud-top-left">
+        <div class="minimap-shell" id="btn-open-map" title="Mở Bản Đồ (M)">
+          <canvas id="minimap-canvas" width="136" height="136"></canvas>
+          <span class="minimap-dir minimap-n">B</span>
+          <span class="minimap-dir minimap-e">Đ</span>
+          <span class="minimap-dir minimap-s">N</span>
+          <span class="minimap-dir minimap-w">T</span>
+        </div>
+        <div class="hud-info-stack">
+          <div class="ar-pill" id="ar-badge">
+            <span class="ar-label">AR</span>
+            <strong id="ar-value">12</strong>
+            <span class="divider"></span>
+            <span id="time-label">09:00</span>
+          </div>
+          <div class="quest-card" id="quest-card">
+            <div class="quest-title">
+              <span class="quest-diamond"></span>
+              <span id="quest-text">Tiến về Trụ Cổ Phong Ấn</span>
+            </div>
+            <div class="quest-progress" id="quest-progress">Rương: 0/7 • Tinh Thạch Gió: 0/8</div>
+          </div>
+          <div class="scenic-map-bar" id="scenic-map-bar" aria-label="3 Map Phong Cảnh">
+            <button class="scenic-btn active" data-map="0">1. Phong Khởi</button>
+            <button class="scenic-btn" data-map="1">2. Di Tích</button>
+            <button class="scenic-btn" data-map="2">3. Lam Ngọc</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Right: Resources & Menu Icons -->
+      <div class="hud-top-right">
+        <div class="resource-pill" title="Nguyên Thạch">
+          <span class="primo-icon">✦</span>
+          <strong id="primo-count">1600</strong>
+        </div>
+        <button class="hud-icon-btn wish-btn" id="btn-wish" title="Cầu Nguyện (G)">
+          <svg viewBox="0 0 24 24"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor"/></svg>
+          <span class="btn-tag">G</span>
+        </button>
+        <button class="hud-icon-btn" id="btn-party" title="Nhân Vật & Đội Hình (C)">
+          <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.4-8 5.5V21h16v-1.5c0-3.1-3.6-5.5-8-5.5z" fill="currentColor"/></svg>
+          <span class="btn-tag">C</span>
+        </button>
+        <button class="hud-icon-btn" id="btn-map" title="Bản Đồ & Dịch Chuyển (M)">
+          <svg viewBox="0 0 24 24"><path d="M9 3L3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3zm0 2.3l6 2.8v10.6l-6-2.8V5.3z" fill="currentColor"/></svg>
+          <span class="btn-tag">M</span>
+        </button>
+        <button class="hud-icon-btn" id="btn-clock" title="Đổi Thời Gian (T)">
+          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm1 10.4l3.2 2-.9 1.5L11 13.3V7h2z" fill="currentColor"/></svg>
+          <span class="btn-tag">T</span>
+        </button>
+        <button class="hud-icon-btn" id="btn-rig-lab" title="Spine Rig Lab">⌘</button>
+        <button class="hud-icon-btn" id="btn-audio" title="Âm Thanh">
+          <svg id="audio-icon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <!-- Right Side: 4-Character Party Switcher -->
+      <aside class="party-panel" id="party-panel" aria-label="Đội hình"></aside>
+
+      <!-- Interact Prompt (Chest, Statue, Waypoint, Cook) -->
+      <button id="interact-prompt" class="interact-prompt hidden" type="button">
+        <span class="keycap">F</span>
+        <span id="interact-label">Tương tác</span>
+      </button>
+
+      <!-- Bottom Center: Active Character HP & Level -->
+      <div class="hud-bottom-center">
+        <div class="hp-header">
+          <span id="active-char-name">Phong Lữ</span>
+          <span class="hp-lvl">Lv.<b id="active-char-lvl">20</b></span>
+          <span id="shield-badge" class="shield-badge hidden">Thuẫn Nham</span>
+        </div>
+        <div class="hp-bar-track">
+          <div class="hp-bar-fill" id="player-hp-fill"></div>
+          <span class="hp-bar-text" id="player-hp-text">11200 / 11200</span>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Combat Skills -->
+      <div class="skill-dock">
+        <button class="skill-btn skill-e" id="btn-skill-e" type="button" title="Kỹ Năng Nguyên Tố (E)">
+          <span class="skill-cd-overlay" id="cd-e-overlay"></span>
+          <span class="skill-glyph" id="skill-e-glyph">風</span>
+          <span class="skill-cd-num" id="cd-e-num"></span>
+          <span class="skill-key">E</span>
+        </button>
+        <button class="skill-btn skill-q" id="btn-skill-q" type="button" title="Kỹ Năng Nộ (Q)">
+          <span class="burst-fill" id="burst-energy-fill" aria-label="Năng lượng kỹ năng nộ"></span>
+          <span class="skill-glyph" id="skill-q-glyph">風</span>
+          <span class="skill-cd-num" id="cd-q-num"></span>
+          <span class="skill-key">Q</span>
+        </button>
+        <button class="skill-btn skill-atk" id="btn-atk" type="button" title="Đánh Thường (Chuột trái / J)">
+          <svg viewBox="0 0 24 24"><path d="M20.7 3.3l-3.6 8.3-2.5-2.5L6 17.7l-1.7-1.7 8.6-8.6-2.5-2.5L18.7 1.3a1.4 1.4 0 012 2zM5 19l-2 2 2-2z" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <!-- Subtle Bottom-Left Tip / Camera Hint -->
+      <div class="toast-stack" id="toast-stack"></div>
+      <div class="ctrl-hint" id="ctrl-hint">Giữ chuột kéo xoay góc nhìn • Chuột trái để đánh</div>
+
+      <!-- Mobile Touch Controls -->
+      <div class="touch-controls" id="touch-controls">
+        <div class="joystick-zone" id="joystick-zone">
+          <div class="joystick-knob" id="joystick-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <button type="button" id="touch-jump" class="touch-btn">Nhảy</button>
+          <button type="button" id="touch-dash" class="touch-btn">Lướt</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- === MODAL: WISH / CẦU NGUYỆN === -->
+    <div id="modal-wish" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wish-title">
+      <div class="modal-card wish-modal">
+        <button class="modal-close" data-close="modal-wish" aria-label="Đóng">×</button>
+        <div class="wish-banner">
+          <img src="assets/cover.svg" alt="Biểu ngữ Cầu Nguyện Phong Khởi" class="wish-banner-img" />
+          <div class="wish-banner-shade"></div>
+          <div class="wish-banner-info">
+            <span class="banner-tag">Cầu Nguyện Nhân Vật</span>
+            <h2 id="wish-title">Bài Ca Ngàn Gió &amp; Tinh Tú</h2>
+            <p>Cơ hội nhận <b>Tử Lôi</b>, <b>Kim Nham</b>, <b>Tinh Hà</b>, <b>Liệt Hỏa</b> (5★) — Bảo hiểm 5★ tối đa 25 lượt!</p>
+          </div>
+          <div class="wish-top-stats">
+            <span class="stat-chip">✦ <b id="wish-primo-count">1600</b></span>
+            <span class="stat-chip">Bảo hiểm 5★: <b id="wish-pity-5">0</b>/25</span>
+            <span class="stat-chip">Bảo hiểm 4★: <b id="wish-pity-4">0</b>/10</span>
+          </div>
+        </div>
+        <div class="wish-footer">
+          <div class="wish-featured-row" id="wish-featured-row"></div>
+          <div class="wish-pull-btns">
+            <button id="btn-pull-1" class="btn-wish">
+              <span>Cầu Nguyện ×1</span>
+              <small>✦ 160 Nguyên Thạch</small>
+            </button>
+            <button id="btn-pull-10" class="btn-wish gold">
+              <span>Cầu Nguyện ×10</span>
+              <small>✦ 1600 Nguyên Thạch</small>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wish Animation Overlay -->
+    <div id="wish-anim" class="wish-anim hidden">
+      <div class="wish-sky">
+        <div class="wish-meteor" id="wish-meteor"></div>
+      </div>
+      <div class="wish-results hidden" id="wish-results">
+        <h3 id="wish-results-heading">Kết Quả Cầu Nguyện</h3>
+        <div class="wish-cards-grid" id="wish-cards-grid"></div>
+        <button id="btn-wish-close-results" class="btn-primary">Xác Nhận</button>
+      </div>
+    </div>
+
+    <!-- === MODAL: CHARACTER / PARTY ROSTER === -->
+    <div id="modal-party" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="party-title">
+      <div class="modal-card party-modal">
+        <button class="modal-close" data-close="modal-party" aria-label="Đóng">×</button>
+        <h2 id="party-title">Nhân Vật &amp; Đội Hình</h2>
+        <p class="modal-sub">Chọn tối đa 4 nhân vật tham chiến. Bạn có thể mở khóa thêm nhân vật 5★ qua Cầu Nguyện!</p>
+        <div class="roster-layout">
+          <div class="roster-list" id="roster-list"></div>
+          <div class="roster-detail" id="roster-detail"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- === MODAL: MAP & TELEPORT === -->
+    <div id="modal-map" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="map-title">
+      <div class="modal-card map-modal">
+        <button class="modal-close" data-close="modal-map" aria-label="Đóng">×</button>
+        <h2 id="map-title">Bản Đồ Phong Khởi</h2>
+        <p class="modal-sub">Nhấn vào <b>Điểm Dịch Chuyển</b> (màu xanh ngọc) để dịch chuyển ngay lập tức.</p>
+        <div class="map-body">
+          <canvas id="worldmap-canvas" width="480" height="360"></canvas>
+          <div class="map-legend">
+            <div><span class="dot dot-player"></span> Vị trí của bạn</div>
+            <div><span class="dot dot-wp-on"></span> Điểm dịch chuyển (Đã mở)</div>
+            <div><span class="dot dot-wp-off"></span> Điểm dịch chuyển (Chưa mở)</div>
+            <div><span class="dot dot-statue"></span> Trụ Cổ Phong Ấn</div>
+            <div><span class="dot dot-chest"></span> Rương báu chưa mở</div>
+            <div><span class="dot dot-oculus"></span> Tinh Thạch Gió</div>
+            <div><span class="dot dot-boss"></span> Thủ Vệ Di Tích (Boss)</div>
+            <hr />
+            <div class="tp-list" id="tp-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- === MODAL: CLOCK === -->
+    <div id="modal-clock" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="clock-title">
+      <div class="modal-card clock-modal">
+        <button class="modal-close" data-close="modal-clock" aria-label="Đóng">×</button>
+        <h2 id="clock-title">Đồng Hồ Thời Gian</h2>
+        <p class="modal-sub">Chuyển đổi ánh sáng bầu trời quần đảo Cửu Hải theo ý thích.</p>
+        <div class="time-grid" id="time-grid"></div>
+      </div>
+    </div>
+
+    <!-- === MODAL: SPINE RIG LAB === -->
+    <div id="modal-rig-lab" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rig-lab-title">
+      <div class="modal-card rig-lab-modal">
+        <button class="modal-close" data-close="modal-rig-lab" aria-label="Đóng">×</button>
+        <div class="rig-lab-heading">
+          <div>
+            <h2 id="rig-lab-title">Spine Rig Lab</h2>
+            <p class="modal-sub">Mô phỏng quán tính thân trên, truyền sóng và mục tiêu nhìn 3D. Kéo chấm vàng trong chế độ Look At Target.</p>
+          </div>
+          <label class="rig-preset-label">Preset
+            <select id="rig-preset">
+              <option>Idle Breathing</option>
+              <option>Walk</option>
+              <option>Run</option>
+              <option>Strafe/Dodge</option>
+              <option>Look At Target</option>
+            </select>
+          </label>
+        </div>
+        <div class="rig-lab-layout">
+          <div class="rig-demo-frame">
+            <div id="rig-demo-canvas" aria-label="Khung xem mô hình Spine Rig 3D"></div>
+            <div class="rig-demo-hint">Kéo nền để xoay camera • Cuộn để zoom • Ở chế độ nhìn, kéo điểm vàng để đổi mục tiêu</div>
+          </div>
+          <aside class="rig-controls-panel">
+            <h3>Tham số chuyển động</h3>
+            <label class="rig-range-row"><span>Counter rotation <output id="rig-counter-value">0.82</output></span><input id="rig-counter" type="range" min="0" max="1.4" step="0.01" value="0.82"></label>
+            <label class="rig-range-row"><span>Phase delay <output id="rig-phase-value">0.34</output></span><input id="rig-phase" type="range" min="0" max="1.2" step="0.01" value="0.34"></label>
+            <label class="rig-range-row"><span>Spring stiffness <output id="rig-stiffness-value">112</output></span><input id="rig-stiffness" type="range" min="20" max="240" step="1" value="112"></label>
+            <label class="rig-range-row"><span>Spring damping <output id="rig-damping-value">16</output></span><input id="rig-damping" type="range" min="4" max="32" step="0.5" value="16"></label>
+            <label class="rig-range-row"><span>Wave amplitude <output id="rig-wave-value">0.105</output></span><input id="rig-wave" type="range" min="0" max="0.3" step="0.005" value="0.105"></label>
+            <label class="rig-range-row"><span>Time scale <output id="rig-time-value">1.00</output></span><input id="rig-time" type="range" min="0" max="2" step="0.05" value="1"></label>
+            <h3 class="rig-toggle-title">Hiển thị & kiểm tra</h3>
+            <label class="rig-toggle"><input id="rig-show-mesh" type="checkbox" checked> Show Mesh</label>
+            <label class="rig-toggle"><input id="rig-show-debug" type="checkbox"> Show Debug Bones</label>
+            <label class="rig-toggle"><input id="rig-show-axes" type="checkbox" checked> Show Axes</label>
+            <div class="rig-step-actions">
+              <button id="rig-pause" class="btn-ghost" type="button">Pause</button>
+              <button id="rig-step" class="btn-primary" type="button">Step Frame</button>
+            </div>
+            <p class="rig-legend"><span class="rig-dot rig-dot-velocity"></span> Velocity <span class="rig-dot rig-dot-torque"></span> Spring torque</p>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <!-- === MODAL: HELP / CONTROLS === -->
+    <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card help-modal">
+        <button class="modal-close" data-close="modal-help" aria-label="Đóng">×</button>
+        <h2 id="help-title">Hướng Dẫn Chơi</h2>
+        <div class="help-grid">
+          <div><b>W A S D</b><span>Di chuyển nhân vật</span></div>
+          <div><b>Shift</b><span>Chạy nhanh / Lướt né đòn</span></div>
+          <div><b>Space</b><span>Nhảy • Nhấn lần 2 trên không để mở <b>Cánh Lượn</b></span></div>
+          <div><b>Chuột phải / Kéo</b><span>Xoay góc nhìn 3D • Cuộn để zoom</span></div>
+          <div><b>Chuột trái / J</b><span>Đánh thường (chuỗi 3 đòn)</span></div>
+          <div><b>E</b><span>Kỹ năng Nguyên Tố</span></div>
+          <div><b>Q</b><span>Kỹ năng Nộ (khi vòng sáng đầy)</span></div>
+          <div><b>1 / 2 / 3 / 4</b><span>Chuyển nhân vật trong đội</span></div>
+          <div><b>F</b><span>Mở Rương, Dịch Chuyển, Nấu Ăn, Hiến tế Tinh Thạch Gió</span></div>
+          <div><b>G / C / M / T</b><span>Cầu Nguyện • Đội Hình • Bản Đồ • Giờ</span></div>
+        </div>
+        <div class="reaction-mini">
+          <h3>Phản Ứng Nguyên Tố</h3>
+          <p>
+            <span class="rx-chip" style="--c:#ffae52">Hỏa + Thủy → Bốc Hơi (×1.85)</span>
+            <span class="rx-chip" style="--c:#ff9666">Hỏa + Băng → Tan Chảy (×1.9)</span>
+            <span class="rx-chip" style="--c:#ff66a3">Hỏa + Lôi → Quá Tải (Nổ AoE)</span>
+            <span class="rx-chip" style="--c:#9cf0ff">Thủy + Băng → Đóng Băng</span>
+            <span class="rx-chip" style="--c:#d094ff">Thủy + Lôi → Điện Cảm</span>
+            <span class="rx-chip" style="--c:#61f5cc">Phong + Nguyên tố → Khuếch Tán</span>
+            <span class="rx-chip" style="--c:#ffd978">Nham + Nguyên tố → Kết Tinh (Thuẫn)</span>
+          </p>
+        </div>
+        <div class="help-actions">
+          <button id="btn-reset-save" class="btn-danger">Đặt Lại Dữ Liệu Lưu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
