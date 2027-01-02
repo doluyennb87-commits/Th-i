@@ -21,6 +21,7 @@ import { buildCharacterRig, spawnWorldEnemies } from './entities.js';
 import { DEFAULT_SPINE_SETTINGS } from '../src/rig/SpineSolver.ts';
 import { DemoScene } from '../src/scene/DemoScene.ts';
 import { Character as CelMistCharacter } from '../src/character.ts';
+import { spawnEnemies as spawnPolygonEnemies, attack as polygonAttack, updateCombat as updatePolygonCombat } from '../src/combat.ts';
 
 const SAVE_KEY = 'phong_lu_hanh_save_v1';
 const spineSettings = { ...DEFAULT_SPINE_SETTINGS };
@@ -1795,10 +1796,16 @@ const celCompanions = [
   new CelMistCharacter(scene, -39, getTerrainHeight(-39, 22) + 0.6, 22, 'Keqing'),
 ];
 
+spawnPolygonEnemies(scene, 5, 9, 0, getTerrainHeight(0, 12) + 1.0, 12);
+
 const _origAnimHook = () => {
   const moodIdx = state.hour >= 19 || state.hour < 6 ? 2 : state.hour >= 16 ? 1 : 0;
   const t = performance.now() * 0.001;
   for (const c of celCompanions) c.update(t, 0.016, moodIdx);
+  updatePolygonCombat(scene, 0.016, t, getTerrainHeight(0, 12) + 1.0);
+  if (player.attackTimer > 0.16) {
+    polygonAttack(scene, new THREE.Vector3(player.x, player.y + 0.8, player.z));
+  }
   requestAnimationFrame(_origAnimHook);
 };
 requestAnimationFrame(_origAnimHook);
