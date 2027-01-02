@@ -22,6 +22,7 @@ import { DEFAULT_SPINE_SETTINGS } from '../src/rig/SpineSolver.ts';
 import { DemoScene } from '../src/scene/DemoScene.ts';
 import { Character as CelMistCharacter } from '../src/character.ts';
 import { spawnEnemies as spawnPolygonEnemies, attack as polygonAttack, updateCombat as updatePolygonCombat } from '../src/combat.ts';
+import { AttackSystem } from '../src/attack-system.ts';
 
 const SAVE_KEY = 'phong_lu_hanh_save_v1';
 const spineSettings = { ...DEFAULT_SPINE_SETTINGS };
@@ -548,6 +549,11 @@ function castElementalSkill() {
 
   spawnRingVFX(player.x, player.y + 0.35, player.z, elem.hex, 7.2, 0.48);
   spawnBurstSparks(player.x, player.y + 1.2, player.z, elem.hex, 22, 8.5);
+  attackSystem.performAttack(
+    { type: 'burst', power: c.baseAtk * 2, range: 7.2, duration: 0.6, hitCount: 9, hitDelay: 0.05 },
+    new THREE.Vector3(player.x, player.y, player.z),
+    elem.hex,
+  );
   if (charRuntime[c.id]?.rig?.hero) {
     charRuntime[c.id].rig.hero.performAttack({
       type: 'burst',
@@ -1837,6 +1843,7 @@ const celCompanions = [
   new CelMistCharacter(scene, -39, getTerrainHeight(-39, 22) + 0.6, 22, 'Keqing'),
 ];
 
+const attackSystem = new AttackSystem(scene);
 spawnPolygonEnemies(scene, 15, 20, 0, getTerrainHeight(0, 12) + 1.0, 12);
 
 addEventListener('keydown', (e) => {
@@ -1854,6 +1861,7 @@ const _origAnimHook = () => {
   const t = now * 0.001;
   for (const c of celCompanions) c.update(t, dt, moodIdx);
   updatePolygonCombat(scene, dt, t, getTerrainHeight(0, 12) + 1.0);
+  attackSystem.update(dt);
   if (player.attackTimer > 0.16) {
     polygonAttack(scene, new THREE.Vector3(player.x, player.y + 0.8, player.z));
   }
