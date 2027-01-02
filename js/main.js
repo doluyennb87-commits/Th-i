@@ -1796,13 +1796,23 @@ const celCompanions = [
   new CelMistCharacter(scene, -39, getTerrainHeight(-39, 22) + 0.6, 22, 'Keqing'),
 ];
 
-spawnPolygonEnemies(scene, 5, 9, 0, getTerrainHeight(0, 12) + 1.0, 12);
+spawnPolygonEnemies(scene, 15, 20, 0, getTerrainHeight(0, 12) + 1.0, 12);
 
+addEventListener('keydown', (e) => {
+  if (!e.repeat && e.code === 'Space' && gameStarted) {
+    polygonAttack(scene, new THREE.Vector3(player.x, player.y + 0.8, player.z));
+  }
+});
+
+let _lastHookTime = performance.now();
 const _origAnimHook = () => {
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - _lastHookTime) * 0.001);
+  _lastHookTime = now;
   const moodIdx = state.hour >= 19 || state.hour < 6 ? 2 : state.hour >= 16 ? 1 : 0;
-  const t = performance.now() * 0.001;
-  for (const c of celCompanions) c.update(t, 0.016, moodIdx);
-  updatePolygonCombat(scene, 0.016, t, getTerrainHeight(0, 12) + 1.0);
+  const t = now * 0.001;
+  for (const c of celCompanions) c.update(t, dt, moodIdx);
+  updatePolygonCombat(scene, dt, t, getTerrainHeight(0, 12) + 1.0);
   if (player.attackTimer > 0.16) {
     polygonAttack(scene, new THREE.Vector3(player.x, player.y + 0.8, player.z));
   }
