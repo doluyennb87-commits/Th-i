@@ -24,14 +24,23 @@ export interface HeroStats {
   accentColor?: number;
 }
 
-export const ELEMENT_COLORS: Record<Element, { base: number; secondary: number; glow: number; hair: number }> = {
-  pyro:    { base: 0xd9383a, secondary: 0x261c21, glow: 0xff8a3d, hair: 0x3b2322 },
-  hydro:   { base: 0x2e7de1, secondary: 0x1a2847, glow: 0x45e8ff, hair: 0xd8e8ff },
-  anemo:   { base: 0x36b588, secondary: 0x1e2d38, glow: 0x57ffd6, hair: 0xf0dfae },
-  electro: { base: 0x7b4ec9, secondary: 0x211936, glow: 0xd99bff, hair: 0xc9b3eb },
-  geo:     { base: 0xc88a2e, secondary: 0x2b221a, glow: 0xffd066, hair: 0x4a3322 },
-  cryo:    { base: 0x7cb8e8, secondary: 0x1e2b42, glow: 0xaef4ff, hair: 0xe8f3ff },
-  dendro:  { base: 0x4ea854, secondary: 0x1b2e22, glow: 0x9bff66, hair: 0xf2f7e6 },
+export interface AttackParams {
+  type: 'slash' | 'pierce' | 'burst' | 'heavy';
+  power: number;
+  range: number;
+  duration: number;
+  hitCount: number; // Số đòn đánh (1-9 cho nổ chín mạng)
+  hitDelay: number; // Khoảng cách giữa các đòn
+}
+
+export const ELEMENT_COLORS: Record<Element, { base: number; secondary: number; glow: number; hair: number; slash: number }> = {
+  pyro:    { base: 0xd9383a, secondary: 0x261c21, glow: 0xff8a3d, hair: 0x3b2322, slash: 0xff4500 },
+  hydro:   { base: 0x2e7de1, secondary: 0x1a2847, glow: 0x45e8ff, hair: 0xd8e8ff, slash: 0x00bfff },
+  anemo:   { base: 0x36b588, secondary: 0x1e2d38, glow: 0x57ffd6, hair: 0xf0dfae, slash: 0x7fffd4 },
+  electro: { base: 0x7b4ec9, secondary: 0x211936, glow: 0xd99bff, hair: 0xc9b3eb, slash: 0xda70d6 },
+  geo:     { base: 0xc88a2e, secondary: 0x2b221a, glow: 0xffd066, hair: 0x4a3322, slash: 0xffd700 },
+  cryo:    { base: 0x7cb8e8, secondary: 0x1e2b42, glow: 0xaef4ff, hair: 0xe8f3ff, slash: 0xe0ffff },
+  dendro:  { base: 0x4ea854, secondary: 0x1b2e22, glow: 0x9bff66, hair: 0xf2f7e6, slash: 0x00ff7f },
 };
 
 // Bone indices in Skeleton
@@ -543,7 +552,7 @@ export class Hero {
   gliderGroup!: T.Group;
   weaponGroup!: T.Group;
 
-  state: 'idle' | 'walk' | 'run' | 'glide' | 'attack_light' | 'attack_heavy' | 'hurt' | 'die' = 'idle';
+  state: 'idle' | 'walk' | 'run' | 'glide' | 'attack_light' | 'attack_heavy' | 'attack_burst' | 'hurt' | 'die' = 'idle';
   timer = 0;
 
   rootPos: T.Vector3;
@@ -554,7 +563,11 @@ export class Hero {
   capeSpring: Spring;
 
   particles!: T.Points;
+  slashParticles!: T.Points;
+  explosionParticles!: T.Points;
   particleVelocities!: Float32Array;
+  slashVelocities!: Float32Array;
+  private burstEffects: { mesh: T.Mesh; life: number; angle: number; vy: number; orbit: boolean }[] = [];
   private lastHeadY = 0;
 
   constructor(scene: T.Scene | null, stats: HeroStats, x: number, y: number, z: number) {
@@ -801,6 +814,102 @@ export class Hero {
 
     this.particles = new T.Points(geometry, material);
     this.group.add(this.particles);
+
+    // Slash particles
+    const slashCount = 35;
+    const slashGeo = new T.BufferGeometry();
+    const slashPos = new Float32Array(slashCount * 3);
+    this.slashVelocities = new Float32Array(slashCount * 3);
+    for (let i = 0; i < slashCount; i++) {
+      slashPos[i * 3] = (Math.random() - 0.5) * 0.8;
+      slashPos[i * 3 + 1] = Math.random() * 1.2;
+      slashPos[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+      this.slashVelocities[i * 3] = (Math.random() - 0.5) * 0.08;
+      this.slashVelocities[i * 3 + 1] = 0.12 + Math.random() * 0.12;
+      this.slashVelocities[i * 3 + 2] = (Math.random() - 0.5) * 0.08;
+    }
+    slashGeo.setAttribute('position', new T.BufferAttribute(slashPos, 3));
+    this.slashParticles = new T.Points(
+      slashGeo,
+      new T.PointsMaterial({
+        color: elemCol.slash,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.0,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.group.add(this.slashParticles);
+
+    // Explosion particles
+    const expCount = 120;
+    const expGeo = new T.BufferGeometry();
+    const expPos = new Float32Array(expCount * 3);
+    for (let i = 0; i < expCount; i++) {
+      expPos[i * 3] = (Math.random() - 0.5) * 1.2;
+      expPos[i * 3 + 1] = Math.random() * 1.8;
+      expPos[i * 3 + 2] = (Math.random() - 0.5) * 1.2;
+    }
+    expGeo.setAttribute('position', new T.BufferAttribute(expPos, 3));
+    this.explosionParticles = new T.Points(
+      expGeo,
+      new T.PointsMaterial({
+        color: 0xffaa00,
+        size: 0.09,
+        transparent: true,
+        opacity: 0.0,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.group.add(this.explosionParticles);
+  }
+
+  public performAttack(params: AttackParams) {
+    this.state = params.type === 'burst' ? 'attack_burst' : params.type === 'heavy' ? 'attack_heavy' : 'attack_light';
+    this.timer = 0;
+    this.createSlashEffect(params);
+    if (params.type === 'burst' || params.hitCount > 1) {
+      this.createBurstEffect(params);
+    }
+  }
+
+  private createSlashEffect(params: AttackParams) {
+    const elemCol = ELEMENT_COLORS[this.stats.element];
+    const slashMat = new T.MeshBasicMaterial({ color: elemCol.slash, transparent: true, opacity: 0.9 });
+    const count = params.type === 'burst' ? 10 : 5;
+    for (let i = 0; i < count; i++) {
+      const trail = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.85, 5), slashMat);
+      trail.rotation.x = PI / 2;
+      trail.rotation.z = (Math.random() - 0.5) * 1.6;
+      trail.position.set((Math.random() - 0.5) * 2.0, 0.8 + Math.random() * 1.4, 0.6 + (Math.random() - 0.5) * 1.2);
+      this.group.add(trail);
+      this.burstEffects.push({ mesh: trail, life: 0.28, angle: 0, vy: -2.2, orbit: false });
+    }
+  }
+
+  private createBurstEffect(params: AttackParams) {
+    const elemCol = ELEMENT_COLORS[this.stats.element];
+    const posAttr = this.explosionParticles.geometry.attributes.position as T.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+      posAttr.setXYZ(i, (Math.random() - 0.5) * 2.2, Math.random() * 2.0 + 0.3, (Math.random() - 0.5) * 2.2);
+    }
+    posAttr.needsUpdate = true;
+    (this.explosionParticles.material as T.PointsMaterial).opacity = 0.95;
+
+    const hits = clamp(params.hitCount, 1, 9);
+    for (let i = 0; i < hits; i++) {
+      const angle = (i / hits) * PI * 2;
+      const blade = new T.Mesh(
+        new T.CylinderGeometry(0.016, 0.016, 1.2, 6),
+        new T.MeshBasicMaterial({ color: elemCol.glow }),
+      );
+      blade.rotation.x = PI / 2;
+      blade.position.set(cos(angle) * 1.6, 0.8 + i * 0.1, sin(angle) * 1.6);
+      this.group.add(blade);
+      this.burstEffects.push({ mesh: blade, life: 0.65, angle, vy: 0, orbit: true });
+    }
   }
 
   // ============================================================
@@ -881,6 +990,9 @@ export class Hero {
         break;
       case 'attack_heavy':
         this.animAttackHeavy();
+        break;
+      case 'attack_burst':
+        this.animAttackBurst();
         break;
       case 'hurt':
         this.animHurt();
@@ -979,6 +1091,20 @@ export class Hero {
     if (p >= 1) this.setState('idle');
   }
 
+  private animAttackBurst() {
+    const p = clamp(this.timer / 0.6, 0, 1);
+    if (p < 0.28) {
+      const k = p / 0.28;
+      this.bones.chest.rotation.x = -0.25 * k;
+      this.bones.upperArm_R.rotation.x = -2.2 * k;
+    } else {
+      const k = (p - 0.28) / 0.72;
+      this.bones.chest.rotation.y = -0.5 + 1.2 * k;
+      this.bones.upperArm_R.rotation.x = -2.2 + 4.3 * k;
+    }
+    if (p >= 1) this.setState('idle');
+  }
+
   private animHurt() {
     const p = clamp(this.timer / 0.3, 0, 1);
     this.bones.chest.rotation.x = -0.45 * (1 - p);
@@ -1031,6 +1157,42 @@ export class Hero {
     const pMat = this.particles.material as T.PointsMaterial;
     if (this.state !== 'die') {
       pMat.opacity = this.state.startsWith('attack') ? 0.95 : 0.55;
+    }
+
+    // Update slash & explosion particles + burst orbital blades
+    const slashAttr = this.slashParticles.geometry.attributes.position as T.BufferAttribute;
+    for (let i = 0; i < slashAttr.count; i++) {
+      let x = slashAttr.getX(i) + this.slashVelocities[i * 3] * dt * 20;
+      let y = slashAttr.getY(i) + this.slashVelocities[i * 3 + 1] * dt * 20;
+      let z = slashAttr.getZ(i) + this.slashVelocities[i * 3 + 2] * dt * 20;
+      if (y > 2.2) {
+        x = (Math.random() - 0.5) * 0.8;
+        y = 0.3;
+        z = (Math.random() - 0.5) * 0.8;
+      }
+      slashAttr.setXYZ(i, x, y, z);
+    }
+    slashAttr.needsUpdate = true;
+    (this.slashParticles.material as T.PointsMaterial).opacity = this.state.startsWith('attack') ? 0.9 : 0.0;
+
+    const expMat = this.explosionParticles.material as T.PointsMaterial;
+    if (expMat.opacity > 0.01) expMat.opacity = max(0, expMat.opacity - dt * 1.4);
+
+    for (let i = this.burstEffects.length - 1; i >= 0; i--) {
+      const fx = this.burstEffects[i];
+      fx.life -= dt;
+      if (fx.orbit) {
+        fx.angle += dt * 9;
+        fx.mesh.position.x = cos(fx.angle) * 1.6;
+        fx.mesh.position.z = sin(fx.angle) * 1.6;
+        fx.mesh.rotation.z += dt * 12;
+      } else {
+        fx.mesh.position.y += fx.vy * dt;
+      }
+      if (fx.life <= 0) {
+        this.group.remove(fx.mesh);
+        this.burstEffects.splice(i, 1);
+      }
     }
   }
 

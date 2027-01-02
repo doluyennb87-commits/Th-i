@@ -504,6 +504,16 @@ function performAttack() {
 
   audio.playSlash(player.comboStep);
   spawnSlashArc(player.x, player.y, player.z, player.facing, elem.hex, c.weaponType === 'claymore' ? 2.7 : 2.1);
+  if (charRuntime[c.id]?.rig?.hero) {
+    charRuntime[c.id].rig.hero.performAttack({
+      type: player.comboStep === 3 ? 'heavy' : 'slash',
+      power: c.baseAtk,
+      range: 4.2,
+      duration: 0.35,
+      hitCount: player.comboStep === 3 ? 3 : 1,
+      hitDelay: 0.05,
+    });
+  }
 
   const range = c.weaponType === 'catalyst' ? 9.5 : 4.2;
   const atkMult = player.comboStep === 3 ? 1.55 : player.comboStep === 2 ? 1.15 : 1.0;
@@ -538,6 +548,16 @@ function castElementalSkill() {
 
   spawnRingVFX(player.x, player.y + 0.35, player.z, elem.hex, 7.2, 0.48);
   spawnBurstSparks(player.x, player.y + 1.2, player.z, elem.hex, 22, 8.5);
+  if (charRuntime[c.id]?.rig?.hero) {
+    charRuntime[c.id].rig.hero.performAttack({
+      type: 'burst',
+      power: c.baseAtk * 2,
+      range: 7.2,
+      duration: 0.6,
+      hitCount: 9,
+      hitDelay: 0.05,
+    });
+  }
   spawnFloatingText(player.x, player.y + 2.6, player.z, c.skillName, elem.light, 'reaction');
 
   // Special utility effects
