@@ -1617,6 +1617,27 @@ function animate(now) {
     spineMotionInput.strafe = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
     activeRig.spineSolver.update(rawDt, spineMotionInput);
     activeRig.debugHelper.update(activeRig.spineSolver);
+
+    if (activeRig.hero) {
+      const hb = activeRig.hero.bones;
+      if (moving && player.grounded) {
+        const s = Math.sin(player.animTime);
+        hb.calf_L.rotation.x = Math.max(0, -s * 0.75);
+        hb.calf_R.rotation.x = Math.max(0, s * 0.75);
+        hb.forearm_L.rotation.x = -0.35 - Math.max(0, -s * 0.35);
+        hb.forearm_R.rotation.x = player.attackTimer > 0 ? -0.5 : -0.35 - Math.max(0, s * 0.35);
+        hb.skirtBack.rotation.x = 0.24 + Math.abs(s) * 0.14;
+        hb.hairTail.rotation.x = 0.32 + Math.sin(player.animTime * 2) * 0.12;
+      } else {
+        hb.calf_L.rotation.x *= 0.85;
+        hb.calf_R.rotation.x *= 0.85;
+        hb.forearm_L.rotation.x *= 0.85;
+        hb.forearm_R.rotation.x *= 0.85;
+        hb.skirtBack.rotation.x *= 0.85;
+        hb.hairTail.rotation.x = 0.08 + Math.sin(now * 0.0022) * 0.04;
+      }
+      activeRig.hero.updateParticles(rawDt, now * 0.001);
+    }
   }
 
   // Cached shadow map: refresh only after meaningful player displacement.

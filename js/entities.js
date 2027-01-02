@@ -1,265 +1,68 @@
-// Original cel-shaded fantasy character proxies, glider, weapons, elemental blobs and ancient guardian
+// Original cel-shaded 3D SkinnedMesh Genshin-style character rig, glider, weapons, elemental blobs and ancient guardian
 import { ELEMENTS } from './data.js';
-import { createFaceTexture } from './textures.js';
 import { getTerrainHeight } from './world.js';
-import { SpineRig } from '../src/rig/SpineRig.ts';
+import { SpineRig, DEFAULT_SPINE_LIMITS } from '../src/rig/SpineRig.ts';
 import { SpineSolver, DEFAULT_SPINE_SETTINGS } from '../src/rig/SpineSolver.ts';
 import { BoneDebugHelper } from '../src/rig/BoneDebugHelper.ts';
+import { Hero } from '../src/hero.ts';
 
 export function buildCharacterRig(THREE, charData, toonGrad, spineSettings = { ...DEFAULT_SPINE_SETTINGS }) {
-  const root = new THREE.Group();
-  const spineRig = new SpineRig();
-  // Align pelvis bone with hip height so legs and upper-body spine connect seamlessly
-  spineRig.root.position.y = 0.85;
-  root.add(spineRig.root);
-  const elem = ELEMENTS[charData.element];
+  const elemKey = (charData.element || 'anemo').toLowerCase();
+  const hero = new Hero(
+    null,
+    {
+      name: charData.name || 'Traveler',
+      element: elemKey,
+      height: 1.72,
+      mass: 1.0,
+      speedWalk: 4.5,
+      speedRun: 8.5,
+      attackPower: 120,
+      hairColor: charData.hairColor,
+      outfitPrimary: charData.outfitPrimary,
+      outfitSecondary: charData.outfitSecondary,
+      accentColor: charData.accentColor,
+    },
+    0,
+    0,
+    0,
+  );
 
-  const skinMat = new THREE.MeshToonMaterial({ color: charData.skinColor, gradientMap: toonGrad });
-  const hairMat = new THREE.MeshToonMaterial({ color: charData.hairColor, gradientMap: toonGrad });
-  const outfit1 = new THREE.MeshToonMaterial({ color: charData.outfitPrimary, gradientMap: toonGrad });
-  const outfit2 = new THREE.MeshToonMaterial({ color: charData.outfitSecondary, gradientMap: toonGrad });
-  const accent = new THREE.MeshToonMaterial({
-    color: charData.accentColor,
-    emissive: charData.accentColor,
-    emissiveIntensity: 0.25,
-    gradientMap: toonGrad,
+  // Bind the 7-bone SpineRig & SpineSolver directly to the continuous SkinnedMesh character skeleton
+  const spineRig = new SpineRig(DEFAULT_SPINE_LIMITS, {
+    root: hero.group,
+    bones: {
+      pelvis: hero.bones.pelvis,
+      spine_01: hero.bones.spine_01,
+      spine_02: hero.bones.spine_02,
+      spine_03: hero.bones.spine_03,
+      chest: hero.bones.chest,
+      neck: hero.bones.neck,
+      head: hero.bones.head,
+    },
+    skeleton: hero.skeleton,
   });
-  const bootMat = new THREE.MeshToonMaterial({ color: 0x2c2426, gradientMap: toonGrad });
-  const eyeTex = createFaceTexture(THREE, elem.color);
-  const faceMat = new THREE.MeshToonMaterial({ map: eyeTex, gradientMap: toonGrad });
-
-  // Torso / Tunic (anchored to chest bone, extending down toward pelvis)
-  const torso = new THREE.Group();
-  torso.name = 'SpineDrivenTorso';
-  torso.position.y = -0.38;
-  spineRig.bones.chest.add(torso);
-
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.56, 8), outfit1);
-  chest.position.y = 0.28;
-  chest.castShadow = true;
-  torso.add(chest);
-
-  // Pelvis-driven sash & flowing skirt so hip counter-rotation moves the skirt naturally
-  const pelvisGroup = new THREE.Group();
-  spineRig.bones.pelvis.add(pelvisGroup);
-
-  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.26, 0.16, 8), outfit2);
-  sash.position.y = 0.08;
-  pelvisGroup.add(sash);
-
-  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.52, 9), outfit2);
-  skirt.position.y = -0.14;
-  skirt.castShadow = true;
-  pelvisGroup.add(skirt);
-
-  // Glowing Wind Sigil gem on back!
-  const vision = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.09, 0),
-    new THREE.MeshBasicMaterial({ color: elem.hex })
-  );
-  vision.position.set(0.18, 0.02, -0.24);
-  torso.add(vision);
-
-  // Flowing Scarf / Cape
-  const capePivot = new THREE.Group();
-  capePivot.position.set(0, 0.52, -0.18);
-  const cape = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.46, 0.85),
-    new THREE.MeshToonMaterial({ color: charData.accentColor, side: THREE.DoubleSide, gradientMap: toonGrad })
-  );
-  cape.position.y = -0.42;
-  cape.rotation.x = 0.18;
-  capePivot.add(cape);
-  torso.add(capePivot);
-
-  // Head
-  const head = new THREE.Group();
-  head.name = 'SpineDrivenHead';
-  head.position.y = 0.12;
-  spineRig.bones.head.add(head);
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), skinMat);
-  skull.castShadow = true;
-  head.add(skull);
-
-  // Face decal facing forward (+Z)
-  const facePlate = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.34, 0.34),
-    faceMat
-  );
-  facePlate.position.set(0, -0.01, 0.245);
-  head.add(facePlate);
-
-  // Stylized Anime Hair Crown
-  const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.295, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    hairMat
-  );
-  hairCap.position.y = 0.04;
-  hairCap.rotation.x = -0.18;
-  hairCap.castShadow = true;
-  head.add(hairCap);
-
-  // Front bangs
-  for (let b = -2; b <= 2; b++) {
-    const bang = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 5), hairMat);
-    bang.position.set(b * 0.085, 0.12, 0.24);
-    bang.rotation.x = Math.PI + 0.22;
-    bang.rotation.z = b * 0.12;
-    head.add(bang);
-  }
-
-  // Distinct hair style
-  if (charData.hairStyle === 'ponytail') {
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.68, 7), hairMat);
-    tail.position.set(0, -0.1, -0.34);
-    tail.rotation.x = -2.6;
-    head.add(tail);
-  } else if (charData.hairStyle === 'twintails') {
-    for (const sx of [-1, 1]) {
-      const twin = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.56, 7), hairMat);
-      twin.position.set(sx * 0.29, -0.05, -0.16);
-      twin.rotation.x = -2.7;
-      twin.rotation.z = sx * -0.25;
-      head.add(twin);
-    }
-  } else if (charData.hairStyle === 'spiky') {
-    for (let s = 0; s < 5; s++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 5), hairMat);
-      const ang = (s / 5) * Math.PI * 2;
-      spike.position.set(Math.cos(ang) * 0.18, 0.26, Math.sin(ang) * 0.18);
-      spike.rotation.z = -Math.cos(ang) * 0.65;
-      spike.rotation.x = Math.sin(ang) * 0.65;
-      head.add(spike);
-    }
-  }
-
-  // Arms
-  const leftArm = new THREE.Group();
-  leftArm.position.set(-0.31, 0.48, 0);
-  const laMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 4, 8), outfit1);
-  laMesh.position.y = -0.2;
-  laMesh.castShadow = true;
-  leftArm.add(laMesh);
-  torso.add(leftArm);
-
-  const rightArm = new THREE.Group();
-  rightArm.position.set(0.31, 0.48, 0);
-  const raMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 4, 8), outfit1);
-  raMesh.position.y = -0.2;
-  raMesh.castShadow = true;
-  rightArm.add(raMesh);
-  torso.add(rightArm);
-
-  // Weapon attached to right hand
-  const weaponGroup = new THREE.Group();
-  weaponGroup.position.set(0, -0.44, 0.12);
-  weaponGroup.rotation.x = Math.PI * 0.42;
-  const bladeMat = new THREE.MeshToonMaterial({
-    color: charData.rarity === 5 ? 0xffe49e : 0xdce6f2,
-    emissive: elem.hex,
-    emissiveIntensity: 0.2,
-    gradientMap: toonGrad,
-  });
-
-  if (charData.weaponType === 'claymore') {
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 6), accent);
-    weaponGroup.add(hilt);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.12), accent);
-    guard.position.y = 0.2;
-    weaponGroup.add(guard);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.48, 0.05), bladeMat);
-    blade.position.y = 0.96;
-    blade.castShadow = true;
-    weaponGroup.add(blade);
-  } else if (charData.weaponType === 'catalyst') {
-    const orb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.16, 1),
-      new THREE.MeshBasicMaterial({ color: elem.hex })
-    );
-    orb.position.set(0, 0.32, 0.18);
-    weaponGroup.add(orb);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.24, 0.025, 6, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffe59e })
-    );
-    ring.position.copy(orb.position);
-    weaponGroup.add(ring);
-  } else {
-    // Sword
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.32, 6), accent);
-    weaponGroup.add(hilt);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.09), accent);
-    guard.position.y = 0.16;
-    weaponGroup.add(guard);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.095, 1.15, 0.035), bladeMat);
-    blade.position.y = 0.74;
-    blade.castShadow = true;
-    weaponGroup.add(blade);
-  }
-  rightArm.add(weaponGroup);
-
-  // Legs
-  const leftLeg = new THREE.Group();
-  leftLeg.position.set(-0.13, 0.9, 0);
-  const llMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.44, 4, 8), bootMat);
-  llMesh.position.y = -0.34;
-  llMesh.castShadow = true;
-  leftLeg.add(llMesh);
-  root.add(leftLeg);
-
-  const rightLeg = new THREE.Group();
-  rightLeg.position.set(0.13, 0.9, 0);
-  const rlMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.44, 4, 8), bootMat);
-  rlMesh.position.y = -0.34;
-  rlMesh.castShadow = true;
-  rightLeg.add(rlMesh);
-  root.add(rightLeg);
-
-  // Iconic Wind Glider (Cánh Lượn!)
-  const glider = new THREE.Group();
-  glider.position.set(0, 0.56, -0.25);
-  glider.visible = false;
-  const gMat = new THREE.MeshToonMaterial({
-    color: elem.hex,
-    emissive: elem.hex,
-    emissiveIntensity: 0.35,
-    side: THREE.DoubleSide,
-    gradientMap: toonGrad,
-  });
-  const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, 0);
-  wingShape.quadraticCurveTo(0.85, 0.55, 1.55, 0.15);
-  wingShape.lineTo(1.25, -0.38);
-  wingShape.quadraticCurveTo(0.65, -0.18, 0, -0.36);
-  wingShape.closePath();
-  const wgGeo = new THREE.ShapeGeometry(wingShape);
-  const wingR = new THREE.Mesh(wgGeo, gMat);
-  glider.add(wingR);
-  const wingL = new THREE.Mesh(wgGeo, gMat);
-  wingL.scale.x = -1;
-  glider.add(wingL);
-  torso.add(glider);
 
   const spineSolver = new SpineSolver(spineRig, spineSettings);
   const debugHelper = new BoneDebugHelper(spineRig);
-  spineRig.root.add(debugHelper.root);
+  hero.group.add(debugHelper.root);
 
   return {
-    root,
-    torso,
+    root: hero.group,
+    torso: hero.bones.chest,
     spineRig,
     spineSolver,
     debugHelper,
-    head,
-    leftArm,
-    rightArm,
-    leftLeg,
-    rightLeg,
-    capePivot,
-    glider,
-    weaponGroup,
-    vision,
+    head: hero.bones.head,
+    leftArm: hero.bones.upperArm_L,
+    rightArm: hero.bones.upperArm_R,
+    leftLeg: hero.bones.thigh_L,
+    rightLeg: hero.bones.thigh_R,
+    capePivot: hero.bones.cape,
+    glider: hero.gliderGroup,
+    weaponGroup: hero.weaponGroup,
+    vision: hero.bones.pelvis,
+    hero,
   };
 }
 
