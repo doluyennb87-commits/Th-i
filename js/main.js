@@ -20,6 +20,7 @@ import {
 import { buildCharacterRig, spawnWorldEnemies } from './entities.js';
 import { DEFAULT_SPINE_SETTINGS } from '../src/rig/SpineSolver.ts';
 import { DemoScene } from '../src/scene/DemoScene.ts';
+import { Character as CelMistCharacter } from '../src/character.ts';
 
 const SAVE_KEY = 'phong_lu_hanh_save_v1';
 const spineSettings = { ...DEFAULT_SPINE_SETTINGS };
@@ -1786,6 +1787,22 @@ function animate(now) {
 
 refreshSkillIcons();
 renderPartyPanel();
+
+// Spawn 3 Cel-Shaded Mist Guardians (one per Scenic Map)
+const celCompanions = [
+  new CelMistCharacter(scene, 4.5, getTerrainHeight(4.5, 16) + 0.6, 16, 'Zhongli'),
+  new CelMistCharacter(scene, -34, getTerrainHeight(-34, -52) + 0.6, -52, 'Hu Tao'),
+  new CelMistCharacter(scene, -39, getTerrainHeight(-39, 22) + 0.6, 22, 'Keqing'),
+];
+
+const _origAnimHook = () => {
+  const moodIdx = state.hour >= 19 || state.hour < 6 ? 2 : state.hour >= 16 ? 1 : 0;
+  const t = performance.now() * 0.001;
+  for (const c of celCompanions) c.update(t, 0.016, moodIdx);
+  requestAnimationFrame(_origAnimHook);
+};
+requestAnimationFrame(_origAnimHook);
+
 requestAnimationFrame(animate);
 
 
